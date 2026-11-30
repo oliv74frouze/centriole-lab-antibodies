@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Centriole Lab antibody database</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a quiet, exact lab inventory — clinical, legible, made for daily use at the bench.
+   IDEA: the freezer inventory sheet / cryo-box label: codes in mono, coloured caps per storage collection.
+   PICTURE: the searchable inventory itself, with storage-collection tabs as coloured box caps.
+   COLOUR and TYPE: white ground, ink, deep teal accent; collection caps teal/violet/pink/orange; status green/red/amber. IBM Plex Sans + Mono.
+   LAYOUT: modest title, collection tabs, toolbar, full-width table; detail drawer on the right (full screen on phones). */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#121416);--ink:light-dark(#15181d,#e8eaed);--mute:light-dark(#5d636b,#9aa1a9);
+--line:light-dark(#e3e5e8,#2a2e33);--soft:light-dark(#f4f5f6,#1b1e22);--acc:light-dark(#0b5d63,#5cc3c9);
+--ok:light-dark(#1d7a3a,#5fd08a);--okb:light-dark(#e5f4e9,#16301f);--no:light-dark(#b3261e,#ff8a80);--nob:light-dark(#fbe7e5,#3a1d1b);
+--pt:light-dark(#9a5b00,#ffc266);--ptb:light-dark(#fdf1de,#36290f);--ts:light-dark(#3d5a99,#9db7f2);--tsb:light-dark(#e8eefb,#1c2538);
+--c-lab:#0b5d63;--c-centriole:#6b4fbb;--c-cilia:#cc4787;--c-immune:#d27a1f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.mono,code{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.92em}
+.band{padding:clamp(20px,3vw,36px) max(4vw,16px)}
+header.band{padding-bottom:8px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;margin:0;font-weight:600;letter-spacing:-.01em}
+.sub{color:var(--mute);margin:6px 0 0}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+button,.btn{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:light-dark(#fff,#0b1a1b);font-weight:500}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,tr:focus-visible{outline:3px solid color-mix(in srgb,var(--acc) 55%,transparent);outline-offset:1px}
+button:disabled{opacity:.5;cursor:default}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 10px;width:100%}
+textarea{min-height:80px;resize:vertical}
+.cols{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;padding:16px max(4vw,16px) 0}
+.col{position:relative;text-align:left;display:flex!important;flex-direction:column;justify-content:flex-start;align-items:stretch;padding:14px 14px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);min-height:0;display:block;height:auto}
+.col::before{content:"";position:absolute;left:14px;right:14px;top:0;height:5px;border-radius:0 0 4px 4px;background:var(--cap,var(--ink))}
+.col b{display:block;font-weight:600;font-size:16px;margin-top:4px}
+.col .n{font-size:26px;font-weight:600;line-height:1.1}
+.col small{display:block;color:var(--mute);font-size:13px;line-height:1.35;margin-top:4px}
+.col[aria-pressed=true]{background:var(--soft);border-color:var(--cap,var(--ink));box-shadow:inset 0 0 0 1px var(--cap,var(--ink))}
+.tools{display:grid;grid-template-columns:minmax(0,2.2fr) repeat(4,minmax(0,1fr));gap:8px;padding:14px max(4vw,16px) 6px;position:sticky;top:0;background:var(--bg);z-index:3;border-bottom:1px solid var(--line)}
+.chk{display:flex;gap:16px;flex-wrap:wrap;padding:6px max(4vw,16px);color:var(--mute);font-size:14px;align-items:center}
+.chk label{display:flex;gap:6px;align-items:center;cursor:pointer;min-height:32px}.chk input{width:auto;min-height:0}
+.chk .count{margin-left:auto;color:var(--ink)}
+main{padding:0 max(4vw,16px) 40px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:500;color:var(--mute);font-size:13px;padding:10px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}
+tr.arch td{opacity:.5}
+.cap{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;background:var(--cap);vertical-align:1px}
+.nm{font-weight:500}.tg{color:var(--mute);font-size:13px;display:block}
+.chip{display:inline-block;font-size:13px;line-height:1.3;padding:2px 7px;border-radius:6px;background:var(--soft);color:var(--ink);max-width:16em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:top}
+.s-ok{background:var(--okb);color:var(--ok)}.s-no{background:var(--nob);color:var(--no)}.s-part{background:var(--ptb);color:var(--pt)}.s-test{background:var(--tsb);color:var(--ts)}
+.s-blue{background:var(--tsb);color:var(--ts)}
+.thumb{width:40px;height:40px;object-fit:cover;border-radius:6px;background:var(--soft);display:block}
+.pill{font-size:12px;padding:1px 6px;border-radius:99px;border:1px solid var(--line);color:var(--mute);margin-left:4px;white-space:nowrap}
+.more{display:flex;justify-content:center;padding:18px}
+.empty{padding:40px 0;color:var(--mute);text-align:center}
+.note{font-size:14px;color:var(--mute)}
+#banner{display:none;margin:10px max(4vw,16px) 0;padding:10px 14px;border-radius:8px;background:var(--ptb);color:var(--pt);font-size:14px}
+/* drawer */
+#scrim{position:fixed;inset:0;background:rgba(0,0,0,.28);opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
+#panel{position:fixed;top:0;right:0;bottom:0;width:min(620px,100vw);background:var(--bg);border-left:1px solid var(--line);z-index:10;transform:translateX(102%);transition:transform .22s ease;overflow-y:auto;overscroll-behavior:contain}
+body.open #panel{transform:none}body.open #scrim{opacity:1;pointer-events:auto}
+@media (prefers-reduced-motion:reduce){#panel,#scrim{transition:none}}
+.ph{position:sticky;top:0;background:var(--bg);padding:16px 20px 12px;border-bottom:1px solid var(--line);z-index:2;display:flex;gap:12px;align-items:start}
+.ph h2{margin:0;font-size:24px;line-height:1.15;font-weight:600;flex:1}
+.ph .x{flex:none;width:44px;padding:0}
+.pb{padding:4px 20px 40px}
+.pb h3{font-size:13px;font-weight:600;color:var(--mute);margin:22px 0 6px}
+dl{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:6px 12px;margin:0;font-size:15px}
+.dils+dl{margin-top:12px}
+dt{color:var(--mute)}dd{margin:0;overflow-wrap:anywhere}
+.dils{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.dil{border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.dil b{display:block;font-size:13px;color:var(--mute);font-weight:500}
+.dil .chip{white-space:normal;max-width:none}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.gal figure{margin:0;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.gal img{width:100%;aspect-ratio:1;object-fit:contain;display:block;background:#000;cursor:zoom-in}
+.gal figcaption{padding:6px 8px;font-size:13px}
+.gal figcaption small{display:block;color:var(--mute)}
+.lnk{background:none;border:0;padding:0;min-height:0;color:var(--no);font-size:13px;text-decoration:underline;cursor:pointer}
+.box{border:1px dashed var(--line);border-radius:10px;padding:12px;margin-top:10px;display:grid;gap:8px}
+.refs{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.refs li{border-left:3px solid var(--acc);padding:2px 0 2px 10px;font-size:15px}
+.refs small{color:var(--mute);display:block}
+a{color:var(--acc)}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+.form label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.form .w{grid-column:1/-1}
+.drow{display:grid;grid-template-columns:3.5em minmax(0,1fr) 9.5em;gap:8px;align-items:center;grid-column:1/-1;font-size:14px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+dialog{border:0;padding:0;background:transparent;max-width:96vw;max-height:94vh}
+dialog.login{background:var(--bg);color:var(--ink);padding:22px;border-radius:12px;width:min(420px,92vw)}
+dialog.login h2{margin:0 0 6px;font-size:22px}dialog.login label{display:grid;gap:4px;font-size:13px;color:var(--mute);margin-top:12px}
+dialog::backdrop{background:rgba(0,0,0,.8)}
+dialog img{max-width:96vw;max-height:84vh;display:block;border-radius:6px}
+dialog p{color:#fff;margin:8px 0 0;font-size:14px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
+@media(max-width:900px){.cols{grid-template-columns:repeat(2,minmax(0,1fr))}.cols .col:first-child{grid-column:1/-1}.tools{grid-template-columns:repeat(2,minmax(0,1fr));position:static}.tools #q{grid-column:1/-1}}
+@media(max-width:700px){
+ .col small{display:none}.cols{grid-template-columns:repeat(2,minmax(0,1fr))}
+ thead{display:none}table,tbody{display:block}
+ tbody tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 10px;padding:10px 0;border-bottom:1px solid var(--line)}
+ td{border:0;padding:0}
+ td.c-code{grid-column:1;grid-row:1}td.c-name{grid-column:2;grid-row:1}td.c-img{grid-column:3;grid-row:1/span 3}
+ td.c-host,td.c-ref{display:none}
+ td.c-st{grid-column:2;display:flex;gap:4px;flex-wrap:wrap}
+ .dils{grid-template-columns:minmax(0,1fr)}dl{grid-template-columns:7.5em minmax(0,1fr)}
+ .form{grid-template-columns:minmax(0,1fr)}.drow{grid-template-columns:3em minmax(0,1fr) 8em}
+}
+</style>
+</head>
+<body>
+<header class="band">
+  <div>
+    <h1>Centriole Lab antibody database</h1>
+    <p class="sub" id="sub">Loading the inventory…</p>
+  </div>
+  <div class="acts">
+    <button id="exp" hidden>Export (.xlsx)</button>
+    <button id="login" hidden>Sign in to edit</button>
+    <button class="pri" id="add" hidden>+ Add an antibody</button>
+  </div>
+</header>
+<div id="banner" role="status"></div>
+<nav class="cols" id="cols" aria-label="Collections"></nav>
+<div class="tools">
+  <input id="q" type="search" placeholder="Search: name, gene, catalogue no., code (M1, IS-R-3…), supplier…" aria-label="Search">
+  <select id="fcat" aria-label="Category"><option value="">All categories</option></select>
+  <select id="fhost" aria-label="Host species"><option value="">All hosts</option></select>
+  <select id="fexm" aria-label="Expansion result">
+    <option value="">ExM: all</option><option value="ok">ExM: works</option><option value="no">ExM: does not work</option>
+    <option value="part">ExM: partial</option><option value="test">ExM: to test</option><option value="none">ExM: not recorded</option><option value="lit">ExM: published (papers found)</option>
+  </select>
+  <select id="sort" aria-label="Sort"><option value="code">Sort: location</option><option value="name">Sort: name</option><option value="recent">Sort: recently edited</option></select>
+</div>
+<div class="chk">
+  <label><input type="checkbox" id="fimg"> With image</label>
+  <label><input type="checkbox" id="ftag"> Anti-tag antibodies</label>
+  <label><input type="checkbox" id="farch"> Show archived</label>
+  <span class="count" id="count"></span>
+</div>
+<main>
+  <table>
+    <thead><tr><th>Code</th><th>Antibody</th><th>Host</th><th>Supplier · cat. no.</th><th>IF · ExM · WB</th><th></th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <div class="empty" id="empty" hidden>No antibody matches these filters.</div>
+  <div class="more"><button id="moreb" hidden>Show more</button></div>
+</main>
+<div id="scrim"></div>
+<aside id="panel" aria-label="Antibody record" aria-hidden="true"></aside>
+<dialog id="dlg" class="login"><form id="flogin" method="dialog">
+  <h2>Sign in to edit</h2>
+  <p class="note">Anyone can browse. To edit, add antibodies or upload images, enter the lab password.</p>
+  <label>Your name (shown on your edits)<input name="who" required autocomplete="name"></label>
+  <label>Lab password<input name="pw" type="password" required autocomplete="current-password"></label>
+  <div class="bar"><button class="pri" type="submit">Sign in</button><button type="button" id="dlgx">Cancel</button></div>
+</form></dialog>
+<dialog id="lb"><img alt=""><p></p></dialog>
+<div id="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script>
+{
+const GROUPS = {
+  lab:{name:'Lab', col:'ov_lab', where:'4°C boxes (M·, R·, other species), −20°C boxes 1–3 (no. 1–204), secondaries (S·), Chlamydomonas, dyes, lonely aliquots'},
+  centriole:{name:'Centriole Atlas', col:'ov_centriole', where:'Numbered 1–337 · result as green / red / blue colour code'},
+  cilia:{name:'CiliAtlas', col:'ov_cilia', where:'Boxes 1–2: freezer 4, drawer 1A · boxes 3–5 and pink box: freezer 7, drawer 5 · code B<box>-<no.>'},
+  immune:{name:'Immune Synapse', col:'ov_immune', where:'Index IS-R- (rabbit), IS-M- (mouse), IS-G- (goat) · immune synapse boxes'}
+};
+const ST = {ok:'works', no:'does not work', part:'partial / weak', test:'to test', val:'dilution recorded', blue:'blue code', '':'—'};
+const RES = {ok:['s-ok','Excellent'], no:['s-no','Does not work'], blue:['s-blue','Works, imprecise localization']};
+const catNo = r=>String(r.ref||'').replace(/\(.*?\)/g,' ').replace(/\b(lot|source)\b.*$/i,'').trim().split(/\s+/).filter(t=>/\d/.test(t)).join(' ')||'';
+const litLinks = r=>{ const c=catNo(r); const q=c?`"${c}"`:`"${r.target||r.name}" antibody`;
+  const epmc='https://europepmc.org/search?query='+encodeURIComponent(q+' AND ("expansion microscopy" OR "U-ExM" OR "ultrastructure expansion")');
+  const cons='https://consensus.app/results/?q='+encodeURIComponent('expansion microscopy '+(r.target||r.name)+' antibody '+c);
+  return `<div class="bar" style="margin:8px 0 0"><a class="btn" style="display:inline-flex;align-items:center;text-decoration:none" href="${esc(epmc)}" target="_blank" rel="noopener">Search Europe PMC full text${c?' for '+esc(c):''}</a><a class="btn" style="display:inline-flex;align-items:center;text-decoration:none" href="${esc(cons)}" target="_blank" rel="noopener">Search Consensus</a></div>`; };
+const CATS = ['Primary','Primary (Chlamydomonas & other protists)','Secondary (fluorescent)','Secondary (HRP)','Secondary (unconjugated)','Dye / probe','Lonely aliquot'];
+const FIELDS = [
+  ['name','Name','w'],['target','Target protein / gene'],['code','Code / position'],['cat','Category','sel'],
+  ['host','Host (raised in)'],['react','Reactivity (organism)'],['clone','Clone'],['iso','Isotype'],
+  ['sup','Supplier'],['ref','Catalogue no.'],['lot','Lot'],['link','Product page (https://…)'],
+  ['store','Storage (temp., freezer)'],['box','Box'],['vol','Volume / aliquots'],['alias','Other names'],
+  ['tested','Tested by (who, cells, date)'],['fix','Fixation tested'],['samples','Cells / tissues tested','w'],
+  ['xreact','Cross-reaction','w'],['notes','Comments','ta'],['papers','Publications (free text)','ta']
+];
+const LABELS = Object.fromEntries(FIELDS.map(f=>[f[0],f[1]]));
+LABELS.xabs='Cross-adsorption'; LABELS.clone_type='Type'; LABELS.src='Source (Excel)';
+
+const $ = s=>document.querySelector(s);
+const esc = v=>String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl = u=>/^https:\/\//i.test(String(u||'').trim()) ? String(u).trim() : '';
+const toast = m=>{const t=$('#toast');t.textContent=m;t.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.opacity=0,2600)};
+const natKey = s=>String(s||'').toLowerCase().replace(/\d+/g,d=>d.padStart(6,'0'));
+let sb = null;
+const blob = p=>sb ? sb.storage.from(CFG.bucket||'stains').getPublicUrl(p).data.publicUrl : '';
+const ls = {get:k=>{try{return localStorage.getItem(k)}catch(_){return null}}, set:(k,v)=>{try{localStorage.setItem(k,v)}catch(_){}}};
+
+let base = [], ov = {lab:{},centriole:{},cilia:{},immune:{}}, all = [], byId = {};
+let me=null, canWrite=false, canAdmin=false;
+let view = {g:'', limit:150}, openId = null, editing = false;
+
+function merge(){
+  const out = [];
+  const seen = new Set();
+  for (const b of base){
+    const o = ov[b.g][b.id]; seen.add(b.id);
+    out.push(o ? {...b, ...o, id:b.id, g:b.g} : b);
+  }
+  for (const g in ov) for (const id in ov[g]) if (!seen.has(id) && ov[g][id].new) out.push({...ov[g][id], id, g});
+  for (const r of out){
+    r._hay = [r.code,r.name,r.target,r.alias,r.ref,r.sup,r.host,r.react,r.clone,r.notes,r.box,r.store,r.cat,r.tested,r.samples,
+      ...Object.values(r.extra||{}), ...(r.refs||[]).map(x=>x.t),...(r.lit||[]).map(x=>x.t)].filter(Boolean).join(' ').toLowerCase();
+  }
+  all = out; byId = Object.fromEntries(out.map(r=>[r.id,r]));
+}
+
+function fillFilters(){
+  const hosts = {};
+  for (const r of all){ const h=(r.host||'').toLowerCase().split(/[ ,(]/)[0]; if(h&&h!=='x') hosts[h]=(hosts[h]||0)+1; }
+  const hs = Object.entries(hosts).filter(([,n])=>n>1).sort((a,b)=>b[1]-a[1]);
+  $('#fhost').innerHTML = '<option value="">All hosts</option>'+hs.map(([h,n])=>`<option value="${esc(h)}">${esc(h[0].toUpperCase()+h.slice(1))} (${n})</option>`).join('');
+  $('#fcat').innerHTML = '<option value="">All categories</option>'+CATS.map(c=>`<option>${esc(c)}</option>`).join('');
+}
+
+function renderCols(){
+  const live = all.filter(r=>!r.deleted);
+  const n = g=>live.filter(r=>!g||r.g===g).length;
+  const card = (g,name,where,cap)=>`<button class="col" data-g="${g}" aria-pressed="${view.g===g}" style="--cap:${cap}"><span class="n">${n(g)}</span><b>${esc(name)}</b><small>${esc(where)}</small></button>`;
+  $('#cols').innerHTML = card('','All','Search across the 4 collections','var(--ink)') +
+    Object.entries(GROUPS).map(([g,x])=>card(g,x.name,x.where,`var(--c-${g})`)).join('');
+  const imgs = live.reduce((a,r)=>a+(r.images||[]).length+(r.atlasImg?1:0)+(r.paperImg?1:0),0);
+  $('#sub').textContent = `${live.length.toLocaleString('en')} reagents · 4 collections stored in different places · ${imgs} staining image${imgs===1?'':'s'}`;
+}
+
+function filtered(){
+  const q = $('#q').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const cat=$('#fcat').value, host=$('#fhost').value, exm=$('#fexm').value;
+  const img=$('#fimg').checked, tag=$('#ftag').checked, arch=$('#farch').checked;
+  let rs = all.filter(r=>(!view.g||r.g===view.g) && (arch||!r.deleted) && (!cat||r.cat===cat) &&
+    (!host||(r.host||'').toLowerCase().startsWith(host)) && (!img||(r.images||[]).length||r.atlasImg||r.paperImg) && (!tag||r.tag) &&
+    q.every(t=>r._hay.includes(t)));
+  if (exm){
+    rs = rs.filter(r=>{ const s = r.dil?.exm?.[1] ?? (r.g==='centriole'?null:null);
+      if (exm==='lit') return (r.lit||[]).length>0; if (exm==='none') return !r.dil?.exm; if (exm==='ok') return s==='ok'||s==='val'; return s===exm; });
+  }
+  const s=$('#sort').value, order=Object.keys(GROUPS);
+  if (s==='name') rs.sort((a,b)=>natKey(a.name).localeCompare(natKey(b.name)));
+  else if (s==='recent') rs.sort((a,b)=>(b.at||0)-(a.at||0));
+  else rs.sort((a,b)=>order.indexOf(a.g)-order.indexOf(b.g) || (a.box?0:a.code?1:2)-(b.box?0:b.code?1:2) || CATS.indexOf(a.cat)-CATS.indexOf(b.cat) || natKey(a.box).localeCompare(natKey(b.box)) || natKey(a.code).localeCompare(natKey(b.code)) || natKey(a.name).localeCompare(natKey(b.name)));
+  return rs;
+}
+
+function chip(d, label){
+  if (!d) return '';
+  const [v,s] = d; const cls = s && s!=='val' ? 's-'+s : '';
+  return `<span class="chip ${cls}" title="${esc(label+' : '+v+(s&&s!=='val'?' — '+ST[s]:''))}">${esc(label)} ${esc(v)}</span>`;
+}
+function statusCell(r){
+  if (r.g==='centriole' && r.result){ const [c,l]=RES[r.result]; return `<span class="chip ${c}">Atlas: ${l}</span>`; }
+  return [chip(r.dil?.if,'IF'),chip(r.dil?.exm,'ExM'),chip(r.dil?.wb,'WB')].join(' ');
+}
+
+function render(){
+  const rs = filtered();
+  $('#count').textContent = `${rs.length.toLocaleString('en')} result${rs.length===1?'':'s'}`;
+  $('#empty').hidden = rs.length>0;
+  $('#rows').innerHTML = rs.slice(0,view.limit).map(r=>{
+    const im = (r.images||[])[0]; const th = im?blob(im.id):(r.atlasImg?r.atlasImg.src:(r.paperImg?r.paperImg.src:''));
+    return `<tr data-id="${esc(r.id)}" tabindex="0" class="${r.deleted?'arch':''}">
+      <td class="c-code mono" style="--cap:var(--c-${r.g})"><span class="cap"></span>${esc(r.code||'—')}</td>
+      <td class="c-name"><span class="nm">${esc(r.name)}</span>${r.tag?'<span class="pill">tag</span>':''}${(r.lit||[]).length?`<span class="pill">${r.lit.length} ExM paper${r.lit.length>1?'s':''}</span>`:''}${r.deleted?'<span class="pill">archived</span>':''}
+        <span class="tg">${esc([r.target&&r.target!==r.name?r.target:'', r.cat!=='Primary'?r.cat:'', r.box||''].filter(Boolean).join(' · '))}</span></td>
+      <td class="c-host">${esc(r.host||'')}</td>
+      <td class="c-ref">${esc(r.sup||'')}<span class="tg mono">${esc(r.ref||'')}</span></td>
+      <td class="c-st">${statusCell(r)}</td>
+      <td class="c-img">${th?`<img class="thumb" loading="lazy" alt="" src="${esc(th)}">`:''}${(r.images||[]).length>1?`<span class="tg">+${r.images.length-1}</span>`:''}</td></tr>`;
+  }).join('');
+  $('#moreb').hidden = rs.length<=view.limit;
+  $('#moreb').textContent = `Show more (${(rs.length-view.limit).toLocaleString('en')} left)`;
+}
+
+/* ---------- detail panel ---------- */
+function who(n){ return n||''; }
+const fmtDate = t=>t?new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'';
+
+function open(id, edit=false){
+  const r = byId[id]; if (!r) return;
+  openId = id; editing = edit;
+  document.body.classList.add('open'); $('#panel').setAttribute('aria-hidden','false');
+  if (location.hash !== '#ab-'+id) try{ history.replaceState(null,'','#ab-'+id); }catch(_){}
+  drawPanel();
+}
+function close(){
+  openId=null; editing=false; document.body.classList.remove('open'); $('#panel').setAttribute('aria-hidden','true');
+  if (location.hash) try{ history.replaceState(null,'',location.pathname+location.search); }catch(_){}
+}
+
+function dl(pairs){
+  const p = pairs.filter(([,v])=>v!==undefined&&v!==null&&String(v).trim()!=='');
+  return p.length ? `<dl>${p.map(([k,v,raw])=>`<dt>${esc(k)}</dt><dd>${raw?v:esc(v)}</dd>`).join('')}</dl>` : '';
+}
+
+function drawPanel(){
+  const r = byId[openId]; if (!r) return close();
+  const P = $('#panel');
+  if (editing) return drawForm(r);
+  const link = safeUrl(r.link);
+  const dils = ['if','exm','wb'].map(k=>{
+    const d=r.dil?.[k]; const lab={if:'IF',exm:'Expansion (ExM)',wb:'Western blot'}[k];
+    return `<div class="dil"><b>${lab}</b>${d?`<span class="chip ${d[1]&&d[1]!=='val'?'s-'+d[1]:''}">${esc(d[0])}</span>${d[1]&&d[1]!=='val'?`<div class="note">${ST[d[1]]}</div>`:''}`:'<span class="note">—</span>'}</div>`;
+  }).join('');
+  const extra = Object.entries(r.extra||{}).map(([k,v])=>[k, /^https:\/\//.test(v)?`<a href="${esc(v)}" target="_blank" rel="noopener">${esc(v)}</a>`:esc(v), true]);
+  const atlasFig = r.atlasImg?`<figure><img loading="lazy" src="${esc(r.atlasImg.src)}" alt="Centriole Atlas image" data-full="${esc(r.atlasImg.src)}" data-cap="Centriole Atlas: ${esc(r.atlasImg.label)}"><figcaption>Centriole Atlas<small>${esc(r.atlasImg.label)}</small></figcaption></figure>`:'';
+  const paperFig = r.paperImg?`<figure><img loading="lazy" src="${esc(r.paperImg.src)}" alt="${esc(r.paperImg.label)} in ${esc(r.paperImg.cite)}" data-full="${esc(r.paperImg.src)}" data-cap="${esc(r.paperImg.label+' — '+r.paperImg.cite+', '+r.paperImg.fig+'. Tubulin in magenta.')}"><figcaption><a href="${esc(safeUrl(r.paperImg.u))}" target="_blank" rel="noopener">${esc(r.paperImg.cite)}</a><small>${esc(r.paperImg.fig)}</small></figcaption></figure>`:'';
+  const imgs = atlasFig + paperFig + (r.images||[]).map((im,i)=>`<figure><img loading="lazy" src="${blob(im.id)}" alt="${esc(im.cap||'Staining')}" data-full="${blob(im.id)}" data-cap="${esc([im.cap,im.cond].filter(Boolean).join(' — '))}">
+     <figcaption>${esc(im.cap||'')}<small>${esc([im.cond, who(im.by), fmtDate(im.at)].filter(Boolean).join(' · '))}</small>
+     ${(canAdmin||(me&&im.by===me))&&canWrite?`<button class="lnk" data-delimg="${i}">Remove</button>`:''}</figcaption></figure>`).join('');
+  const refs = (r.refs||[]).map((x,i)=>{ const u=safeUrl(x.u);
+     return `<li>${u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(x.t||u)}</a>`:esc(x.t)}<small>${esc([x.k, who(x.by), fmtDate(x.at)].filter(Boolean).join(' · '))}
+     ${(canAdmin||(me&&x.by===me))&&canWrite?` · <button class="lnk" data-delref="${i}">Remove</button>`:''}</small></li>`;}).join('');
+  P.innerHTML = `<div class="ph" style="--cap:var(--c-${r.g})"><h2><span class="cap"></span>${esc(r.name)}</h2><button class="x" id="px" aria-label="Close">✕</button></div>
+  <div class="pb">
+    <p class="note">${esc(GROUPS[r.g].name)} · ${esc(r.cat||'')}${r.code?` · code <span class="mono">${esc(r.code)}</span>`:''}${r.deleted?' · <b>archived</b>':''}</p>
+    ${canWrite?`<div class="bar" style="margin-top:4px"><button id="ped">Edit record</button><button id="parch">${r.deleted?'Unarchive':'Archive (used up, discarded…)'}</button></div>`:''}
+    <h3>Where to find it</h3>${dl([['Collection',GROUPS[r.g].name],['Box',r.box],['Position / code',r.code],['Storage',r.store],['Volume / aliquots',r.vol]])||'<p class="note">Location not recorded.</p>'}
+    ${r.g==='centriole'&&r.result?`<h3>Centriole Atlas result</h3><span class="chip ${RES[r.result][0]}">${RES[r.result][1]}</span> <span class="note">(red = does not work · blue = works, imprecise localization · green = excellent)</span>`:''}
+    <h3>Dilutions and results</h3><div class="dils">${dils}</div>
+    ${dl([['Tested by',r.tested],['Fixation',r.fix],['Cells / tissues',r.samples]])}
+    <h3>Identity</h3>${dl([['Target',r.target],['Host',r.host],['Reactivity',r.react],['Type',r.clone_type],['Clone',r.clone],['Isotype',r.iso],['Supplier',r.sup],['Catalogue no.',r.ref],['Lot',r.lot],
+       ['Product page',link?`<a href="${esc(link)}" target="_blank" rel="noopener">${esc(link.replace(/^https:\/\/(www\.)?/,'').slice(0,60))}</a>`:'',true],
+       ['Other names',r.alias],['Cross-adsorption',r.xabs],['Cross-reaction',r.xreact]])}
+    ${r.notes?`<h3>Comments</h3><p style="margin:0;white-space:pre-wrap">${esc(r.notes)}</p>`:''}
+    ${extra.length?`<h3>${esc(GROUPS[r.g].name)}-specific information</h3>${dl(extra)}`:''}
+    <h3>Representative staining images (${(r.images||[]).length+(r.atlasImg?1:0)+(r.paperImg?1:0)})</h3>
+    ${imgs?`<div class="gal">${imgs}</div>`:'<p class="note">No image yet. Add a representative acquisition with the conditions used.</p>'}
+    ${canWrite?`<form class="box" id="fimgup"><input type="file" accept="image/png,image/jpeg,image/gif,image/webp" required aria-label="Image file">
+      <input name="cap" placeholder="Caption (e.g. U2OS, centrioles in side view)"><input name="cond" placeholder="Conditions (e.g. ExM 1/250, MeOH, ON 4°C, secondary 488)">
+      <button class="pri" type="submit">Add image</button></form>`:''}
+    <h3>Expansion microscopy literature (${(r.lit||[]).length})</h3>
+    ${(r.lit||[]).length?`<ul class="refs">${r.lit.map(x=>`<li><a href="${esc(safeUrl(x.u))}" target="_blank" rel="noopener">${esc(x.t)}</a><small>Catalogue no. found in the paper’s reagent table (via Consensus)</small></li>`).join('')}</ul>`:'<p class="note">No ExM paper matched yet. The searches below always run live on the full literature.</p>'}
+    ${litLinks(r)}
+    <h3>References and protocols (${(r.refs||[]).length})</h3>
+    ${r.papers?`<p style="margin:0 0 8px">${esc(r.papers)}</p>`:''}
+    ${refs?`<ul class="refs">${refs}</ul>`:(r.papers?'':'<p class="note">No reference yet.</p>')}
+    ${canWrite?`<form class="box" id="frefup"><select name="k" aria-label="Type"><option>Publication</option><option>ExM publication</option><option>Protocol</option><option>Supplier datasheet</option><option>Validation data</option><option>Other</option></select>
+      <input name="t" required placeholder="e.g. Steib et al., eLife 2020, Fig. 2"><input name="u" type="url" placeholder="Link https:// (DOI, PubMed…), optional">
+      <button type="submit">Add reference</button></form>`:''}
+    <h3>History</h3>${dl([['Source',r.src||'Added in the app'],['Created by',r.createdBy?who(r.createdBy):''],['Last edited',r.at?`${fmtDate(r.at)}${r.by?' · '+who(r.by):''}`:'']])}
+  </div>`;
+}
+
+function drawForm(r){
+  const isNew = !byId[r.id] || r._new;
+  const v = k=>esc(r[k]||'');
+  const f = FIELDS.map(([k,l,t])=>{
+    if (t==='sel') return `<label>${l}<select name="${k}">${CATS.map(c=>`<option ${c===(r.cat||'Primary')?'selected':''}>${esc(c)}</option>`).join('')}</select></label>`;
+    if (t==='ta') return `<label class="w">${l}<textarea name="${k}">${v(k)}</textarea></label>`;
+    return `<label class="${t==='w'?'w':''}">${l}<input name="${k}" value="${v(k)}" ${k==='name'?'required':''}></label>`;
+  }).join('');
+  const drow = (k,lab)=>{ const d=r.dil?.[k]||['',''];
+    return `<div class="drow"><b>${lab}</b><input name="d_${k}" value="${esc(d[0])}" placeholder="e.g. 1/250" aria-label="Dilution ${lab}">
+      <select name="s_${k}" aria-label="Result ${lab}">${[['','—'],['ok','works'],['part','partial'],['no','does not work'],['test','to test']].map(([s,t])=>`<option value="${s}" ${(d[1]==='val'?'':d[1])===s?'selected':''}>${t}</option>`).join('')}</select></div>`; };
+  $('#panel').innerHTML = `<div class="ph"><h2>${isNew?'New antibody':'Edit: '+esc(r.name)}</h2><button class="x" id="px" aria-label="Close">✕</button></div>
+  <form class="pb" id="fedit"><div class="form">
+    ${isNew?`<label class="w">Collection (where it is stored)<select name="g">${Object.entries(GROUPS).map(([g,x])=>`<option value="${g}" ${g===(r.g||view.g||'lab')?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>`:''}
+    ${f}
+    <p class="w note" style="margin:8px 0 0">Dilution and result per application</p>${drow('if','IF')}${drow('exm','ExM')}${drow('wb','WB')}
+  </div>
+  <div class="bar"><button class="pri" type="submit">Save</button><button type="button" id="pcancel">Cancel</button></div>
+  <p class="note">Changes are visible to the whole lab immediately. The original Excel file is not modified.</p></form>`;
+}
+
+/* ---------- writes ---------- */
+const queues = {};
+function write(g, id, fn){
+  const q = (queues[id] || Promise.resolve()).then(fn).catch(e=>{
+    console.error(e);
+    toast(/row-level|permission|JWT|42501|401|403/i.test(String(e?.message||e?.code||e))?'Your session has expired: please sign in again.':'Save failed, please try again.');
+  });
+  return queues[id] = q;
+}
+function patch(g, id, changes){
+  if (!sb) return toast('Database connection unavailable.');
+  const cur = ov[g][id] || {};
+  const doc = {...cur, ...changes, at:Date.now(), by:me||null};
+  if (!cur.createdBy && changes.new) doc.createdBy = me||null;
+  ov[g][id] = doc; merge(); renderCols(); render(); if (openId===id) drawPanel();
+  return write(g, id, async()=>{ const {error} = await sb.from('overrides').upsert({id, g, doc:JSON.parse(JSON.stringify(doc)), updated_at:new Date().toISOString()}); if (error) throw error; });
+}
+
+document.addEventListener('submit', async e=>{
+  e.preventDefault();
+  if (e.target.id==='flogin'){
+    const f=e.target, btn=f.querySelector('button[type=submit]'); btn.disabled=true;
+    const prev = me; me = f.who.value.trim();
+    const {error} = await sb.auth.signInWithPassword({email:CFG.labEmail, password:f.pw.value});
+    btn.disabled=false;
+    if (error){ me = prev; return toast('Wrong password.'); }
+    ls.set('abdb-name', me); f.pw.value=''; $('#dlg').close(); setAuth(true); toast('Signed in: you can now edit.');
+    return;
+  }
+  const f = e.target, r = byId[openId] || pendingNew;
+  if (f.id==='fedit'){
+    const fd = new FormData(f), ch = {};
+    for (const [k] of FIELDS){ const nv=(fd.get(k)||'').toString().trim(); if (nv!==(r[k]||'')) ch[k]=nv; }
+    const dil = {};
+    for (const k of ['if','exm','wb']){ const v=(fd.get('d_'+k)||'').toString().trim(), s=(fd.get('s_'+k)||'').toString();
+      const old=r.dil?.[k]; if (v||s) dil[k]=[v||ST[s], s||(old&&old[0]===v?old[1]:'val')]; }
+    if (JSON.stringify(dil)!==JSON.stringify(r.dil||{})) ch.dil = dil;
+    if (r._new){
+      const g = fd.get('g')||'lab';
+      const id = 'N-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+      pendingNew = null;
+      await patch(g, id, {...ch, new:true, g, cat:ch.cat||'Primary', images:[], refs:[]});
+      editing=false; open(id); toast('Antibody added.');
+    } else {
+      if (Object.keys(ch).length) await patch(r.g, r.id, ch);
+      editing=false; drawPanel(); toast(Object.keys(ch).length?'Record saved.':'No changes.');
+    }
+  }
+  if (f.id==='fimgup'){
+    const file = f.querySelector('input[type=file]').files[0]; if (!file) return;
+    if (file.size>20*1024*1024) return toast('Image too large (20 MB max).');
+    const btn=f.querySelector('button'); btn.disabled=true; btn.textContent='Uploading…';
+    try{
+      if (!/^image\/(png|jpeg|gif|webp)$/.test(file.type)) throw {message:'type'};
+      const path = r.id+'/'+Date.now()+'-'+file.name.replace(/[^A-Za-z0-9._-]+/g,'_').slice(-60);
+      const {error} = await sb.storage.from(CFG.bucket||'stains').upload(path, file, {contentType:file.type, upsert:false});
+      if (error) throw error;
+      const im = {id:path, cap:f.cap.value.trim(), cond:f.cond.value.trim(), by:me||null, at:Date.now()};
+      await patch(r.g, r.id, {images:[...(r.images||[]), im]});
+      toast('Image added.');
+    }catch(err){ console.error(err); toast(err?.message==='type'?'Format not accepted (PNG, JPEG, GIF, WebP).':/row-level|JWT|403|401/i.test(String(err?.message||err?.statusCode))?'Your session has expired: please sign in again.':'Upload failed.'); btn.disabled=false; btn.textContent='Add image'; }
+  }
+  if (f.id==='frefup'){
+    const t=f.t.value.trim(), u=f.u.value.trim();
+    if (u && !safeUrl(u)) return toast('The link must start with https://');
+    await patch(r.g, r.id, {refs:[...(r.refs||[]), {t, u, k:f.k.value, by:me||null, at:Date.now()}]});
+    toast('Reference added.');
+  }
+});
+
+let pendingNew = null;
+document.addEventListener('click', async e=>{
+  const t = e.target;
+  const tr = t.closest('tbody tr'); if (tr) return open(tr.dataset.id);
+  const col = t.closest('.col'); if (col){ view.g=col.dataset.g; view.limit=150; renderCols(); render(); return; }
+  if (t.id==='px'||t.id==='scrim'||t.id==='pcancel'){ if (t.id==='pcancel'&&openId&&!byId[openId]?._new&&byId[openId]){ editing=false; return drawPanel(); } pendingNew=null; return close(); }
+  if (t.id==='moreb'){ view.limit+=300; return render(); }
+  if (t.id==='ped'){ editing=true; return drawPanel(); }
+  if (t.id==='parch'){ const r=byId[openId]; return patch(r.g, r.id, {deleted:!r.deleted}); }
+  if (t.id==='add'){ pendingNew = {id:'__new', _new:true, g:view.g||'lab', cat:'Primary'}; byId.__new = pendingNew; openId='__new'; editing=true;
+    document.body.classList.add('open'); $('#panel').setAttribute('aria-hidden','false'); return drawForm(pendingNew); }
+  if (t.dataset.delimg!==undefined){ const r=byId[openId]; const ims=[...(r.images||[])]; const [gone]=ims.splice(+t.dataset.delimg,1); await patch(r.g,r.id,{images:ims}); if (gone?.id) sb.storage.from(CFG.bucket||'stains').remove([gone.id]).catch(()=>{}); return; }
+  if (t.dataset.delref!==undefined){ const r=byId[openId]; const rs=[...(r.refs||[])]; rs.splice(+t.dataset.delref,1); return patch(r.g,r.id,{refs:rs}); }
+  if (t.matches('.gal img')){ const d=$('#lb'); d.querySelector('img').src=t.dataset.full;
+    d.querySelector('p').textContent=t.dataset.cap||''; try{d.showModal()}catch(_){} return; }
+  if (t.closest('#lb')) return $('#lb').close();
+  if (t.id==='exp') return exportXlsx();
+  if (t.id==='login'){ if (canWrite){ await sb.auth.signOut(); return toast('Signed out.'); } const d=$('#dlg'); d.querySelector('[name=who]').value=ls.get('abdb-name')||''; try{d.showModal()}catch(_){} return; }
+  if (t.id==='dlgx') return $('#dlg').close();
+});
+document.addEventListener('keydown', e=>{
+  if (e.key==='Escape' && openId && !$('#lb').open) close();
+  if (e.key==='Enter' && e.target.matches('tbody tr')) open(e.target.dataset.id);
+});
+let qt; $('#q').addEventListener('input', ()=>{ clearTimeout(qt); qt=setTimeout(()=>{view.limit=150;render()},120); });
+for (const id of ['fcat','fhost','fexm','sort','fimg','ftag','farch']) $('#'+id).addEventListener('change', ()=>{view.limit=150;render()});
+addEventListener('hashchange', ()=>{ const m=location.hash.match(/^#ab-(.+)$/); if (m&&byId[m[1]]) open(m[1]); });
+
+/* ---------- export ---------- */
+async function exportXlsx(){
+  const b=$('#exp'); b.disabled=true; b.textContent='Preparing…';
+  try{
+    if (!window.XLSX) await new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=ok;s.onerror=ko;document.head.appendChild(s);});
+    const wb = XLSX.utils.book_new();
+    for (const [g,x] of Object.entries(GROUPS)){
+      const rows = all.filter(r=>r.g===g).map(r=>({
+        'Code':r.code||'','Name':r.name||'','Target':r.target||'','Category':r.cat||'','Host':r.host||'','Reactivity':r.react||'','Clone':r.clone||'','Isotype':r.iso||'',
+        'Supplier':r.sup||'','Catalogue no.':r.ref||'','Lot':r.lot||'','Link':r.link||'','Storage':r.store||'','Box':r.box||'','Volume':r.vol||'',
+        'IF':r.dil?.if?.[0]||'','IF result':ST[r.dil?.if?.[1]||'']||'','ExM':r.dil?.exm?.[0]||'','ExM result':ST[r.dil?.exm?.[1]||'']||'',
+        'WB':r.dil?.wb?.[0]||'','WB result':ST[r.dil?.wb?.[1]||'']||'','Centriole Atlas result':r.result?RES[r.result][1]:'',
+        'Tested by':r.tested||'','Fixation':r.fix||'','Cells/tissues':r.samples||'','Other names':r.alias||'','Comments':r.notes||'',
+        'References':[r.papers,...(r.refs||[]).map(x=>[x.t,x.u].filter(Boolean).join(' '))].filter(Boolean).join(' | '),
+        'ExM papers':(r.lit||[]).map(x=>x.t+' '+x.u).join(' | '),'Images':(r.images||[]).length,'Archived':r.deleted?'yes':'','Collection-specific info':Object.entries(r.extra||{}).map(([k,v])=>k+': '+v).join(' | '),'Source':r.src||''}));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), x.name);
+    }
+    const buf = XLSX.write(wb,{type:'array',bookType:'xlsx'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+    a.download=`centriole_lab_antibodies_${new Date().toISOString().slice(0,10)}.xlsx`; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove()},1000);
+  }catch(e){ toast('Export not possible right now.'); }
+  b.disabled=false; b.textContent='Export (.xlsx)';
+}
+
+/* ---------- boot ---------- */
+const banner = m=>{const b=$('#banner'); b.textContent=m||''; b.style.display=m?'block':'none';};
+fetch('antibodies.json').then(r=>r.json()).then(d=>{
+  base=d; merge(); fillFilters(); renderCols(); render();
+  const m=location.hash.match(/^#ab-(.+)$/); if (m&&byId[m[1]]) open(m[1]);
+}).catch(()=>banner('Could not load the inventory. Please reload the page.'));
+
+function refresh(){ if (!base.length) return; merge(); renderCols(); render(); if (openId && !editing) drawPanel(); }
+function setAuth(on){
+  canWrite = canAdmin = !!on;
+  if (on && !me) me = ls.get('abdb-name') || 'Lab member';
+  $('#add').hidden = !on; $('#login').hidden = false;
+  $('#login').textContent = on ? `Sign out (${me})` : 'Sign in to edit';
+  if (openId && !editing) drawPanel();
+}
+async function loadOverrides(){
+  const next = {lab:{},centriole:{},cilia:{},immune:{}};
+  for (let from=0;;from+=1000){
+    const {data, error} = await sb.from('overrides').select('id,g,doc').range(from, from+999);
+    if (error) throw error;
+    for (const row of data) if (next[row.g]) next[row.g][row.id] = row.doc;
+    if (data.length < 1000) break;
+  }
+  ov = next; refresh();
+}
+(async()=>{
+  $('#exp').hidden = false;
+  const C = window.CFG;
+  if (!window.supabase || !C || !C.url || /YOUR/.test(C.url+C.anonKey)){ banner('Read-only: the shared database is not configured yet (see config.js).'); return; }
+  sb = supabase.createClient(C.url, C.anonKey);
+  me = ls.get('abdb-name') || '';
+  try{ const {data} = await sb.auth.getSession(); setAuth(!!data.session); }catch(_){ setAuth(false); }
+  sb.auth.onAuthStateChange((_e, session)=>setAuth(!!session));
+  const timer = setTimeout(()=>banner('The shared database is not responding yet: recent additions (images, references, edits) may be missing.'), 10000);
+  try{ await loadOverrides(); clearTimeout(timer); banner(''); }
+  catch(e){ clearTimeout(timer); console.error(e); banner('Shared database unavailable for now. Showing the base inventory only.'); }
+  sb.channel('overrides-live').on('postgres_changes', {event:'*', schema:'public', table:'overrides'}, p=>{
+    const row = p.new; if (row && row.id && ov[row.g]){ ov[row.g][row.id] = row.doc; refresh(); }
+  }).subscribe();
+  let lastFocus = Date.now();
+  addEventListener('focus', ()=>{ if (Date.now()-lastFocus > 60000){ lastFocus = Date.now(); loadOverrides().catch(()=>{}); } });
+})();
+}
+</script>
+</body>
+</html>
