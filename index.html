@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
+<script>try{var t=localStorage.getItem("abdb-theme");if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -122,6 +123,7 @@ dialog p{color:#fff;margin:8px 0 0;font-size:14px}
     <p class="sub" id="sub">Loading the inventory…</p>
   </div>
   <div class="acts">
+    <button id="theme" title="Switch light / dark" aria-label="Switch light or dark theme">☀︎</button>
     <button id="exp" hidden>Export (.xlsx)</button>
     <button id="login" hidden>Sign in to edit</button>
     <button class="pri" id="add" hidden>+ Add an antibody</button>
@@ -464,6 +466,7 @@ document.addEventListener('click', async e=>{
   if (t.matches('.gal img')){ const d=$('#lb'); d.querySelector('img').src=t.dataset.full;
     d.querySelector('p').textContent=t.dataset.cap||''; try{d.showModal()}catch(_){} return; }
   if (t.closest('#lb')) return $('#lb').close();
+  if (t.id==='theme'){ const n=document.documentElement.dataset.theme==='dark'?'light':'dark'; document.documentElement.dataset.theme=n; ls.set('abdb-theme',n); t.textContent=n==='dark'?'☀︎':'☾'; return; }
   if (t.id==='exp') return exportXlsx();
   if (t.id==='login'){ if (canWrite){ await sb.auth.signOut(); return toast('Signed out.'); } const d=$('#dlg'); d.querySelector('[name=who]').value=ls.get('abdb-name')||''; try{d.showModal()}catch(_){} return; }
   if (t.id==='dlgx') return $('#dlg').close();
@@ -526,6 +529,7 @@ async function loadOverrides(){
   ov = next; refresh();
 }
 (async()=>{
+  $('#theme').textContent = document.documentElement.dataset.theme==='dark'?'☀︎':'☾';
   $('#exp').hidden = false;
   const C = window.CFG;
   if (!window.supabase || !C || !C.url || /YOUR/.test(C.url+C.anonKey)){ banner('Read-only: the shared database is not configured yet (see config.js).'); return; }
