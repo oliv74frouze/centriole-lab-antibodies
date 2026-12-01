@@ -110,10 +110,12 @@ dialog p{color:#fff;margin:8px 0 0;font-size:14px}
  td{border:0;padding:0}
  td.c-code{grid-column:1;grid-row:1}td.c-name{grid-column:2;grid-row:1}td.c-img{grid-column:3;grid-row:1/span 3}
  td.c-host,td.c-ref{display:none}
+ td.c-loc{grid-column:2;font-size:.85em;color:var(--mute)}
  td.c-st{grid-column:2;display:flex;gap:4px;flex-wrap:wrap}
  .dils{grid-template-columns:minmax(0,1fr)}dl{grid-template-columns:7.5em minmax(0,1fr)}
  .form{grid-template-columns:minmax(0,1fr)}.drow{grid-template-columns:3em minmax(0,1fr) 8em}
 }
+td.c-loc{white-space:nowrap;font-size:.92em}
 </style>
 </head>
 <body>
@@ -149,7 +151,7 @@ dialog p{color:#fff;margin:8px 0 0;font-size:14px}
 </div>
 <main>
   <table>
-    <thead><tr><th>Code</th><th>Antibody</th><th>Host</th><th>Supplier · cat. no.</th><th>IF · ExM · WB</th><th></th></tr></thead>
+    <thead><tr><th>Code</th><th>Antibody</th><th>Host</th><th>Location</th><th>Supplier · cat. no.</th><th>IF · ExM · WB</th><th></th></tr></thead>
     <tbody id="rows"></tbody>
   </table>
   <div class="empty" id="empty" hidden>No antibody matches these filters.</div>
@@ -188,7 +190,7 @@ const CATS = ['Primary','Primary (Chlamydomonas & other protists)','Secondary (f
 const FIELDS = [
   ['name','Name','w'],['target','Target protein / gene'],['code','Code / position'],['cat','Category','sel'],
   ['host','Host (raised in)'],['react','Reactivity (organism)'],['clone','Clone'],['iso','Isotype'],
-  ['sup','Supplier'],['ref','Catalogue no.'],['lot','Lot'],['link','Product page (https://…)'],
+  ['sup','Supplier'],['ref','Catalogue no.'],['imm','Immunogen / epitope','w'],['lot','Lot'],['link','Product page (https://…)'],
   ['store','Storage (temp., freezer)'],['box','Box'],['vol','Volume / aliquots'],['alias','Other names'],
   ['tested','Tested by (who, cells, date)'],['fix','Fixation tested'],['samples','Cells / tissues tested','w'],
   ['xreact','Cross-reaction','w'],['notes','Comments','ta'],['papers','Publications (free text)','ta']
@@ -218,7 +220,7 @@ function merge(){
   }
   for (const g in ov) for (const id in ov[g]) if (!seen.has(id) && ov[g][id].new) out.push({...ov[g][id], id, g});
   for (const r of out){
-    r._hay = [r.code,r.name,r.target,r.alias,r.ref,r.sup,r.host,r.react,r.clone,r.notes,r.box,r.store,r.cat,r.tested,r.samples,
+    r._hay = [r.code,r.name,r.target,r.alias,r.ref,r.imm,r.sup,r.host,r.react,r.clone,r.notes,r.box,r.store,r.cat,r.tested,r.samples,
       ...Object.values(r.extra||{}), ...(r.refs||[]).map(x=>x.t),...(r.lit||[]).map(x=>x.t)].filter(Boolean).join(' ').toLowerCase();
   }
   all = out; byId = Object.fromEntries(out.map(r=>[r.id,r]));
@@ -270,6 +272,11 @@ function statusCell(r){
   return [chip(r.dil?.if,'IF'),chip(r.dil?.exm,'ExM'),chip(r.dil?.wb,'WB')].join(' ');
 }
 
+function locOf(r){
+  let st=(r.store||'').trim();
+  if(/^-?\d+\s*°?\s*C?\b/i.test(st)) st=st.split(/[,(]/)[0].replace(/^(-?\d+)\s*°?\s*C?/i,'$1°C').trim();
+  return [st, (r.box||'').trim()].filter(Boolean).join(' · ');
+}
 function render(){
   const rs = filtered();
   $('#count').textContent = `${rs.length.toLocaleString('en')} result${rs.length===1?'':'s'}`;
@@ -279,8 +286,9 @@ function render(){
     return `<tr data-id="${esc(r.id)}" tabindex="0" class="${r.deleted?'arch':''}">
       <td class="c-code mono" style="--cap:var(--c-${r.g})"><span class="cap"></span>${esc(r.code||'—')}</td>
       <td class="c-name"><span class="nm">${esc(r.name)}</span>${r.tag?'<span class="pill">tag</span>':''}${(r.lit||[]).length?`<span class="pill">${r.lit.length} ExM paper${r.lit.length>1?'s':''}</span>`:''}${r.deleted?'<span class="pill">archived</span>':''}
-        <span class="tg">${esc([r.target&&r.target!==r.name?r.target:'', r.cat!=='Primary'?r.cat:'', r.box||''].filter(Boolean).join(' · '))}</span></td>
+        <span class="tg">${esc([r.target&&r.target!==r.name?r.target:'', r.cat!=='Primary'?r.cat:''].filter(Boolean).join(' · '))}</span></td>
       <td class="c-host">${esc(r.host||'')}</td>
+      <td class="c-loc">${esc(locOf(r))}</td>
       <td class="c-ref">${esc(r.sup||'')}<span class="tg mono">${esc(r.ref||'')}</span></td>
       <td class="c-st">${statusCell(r)}</td>
       <td class="c-img">${th?`<img class="thumb" loading="lazy" alt="" src="${esc(th)}">`:''}${(r.images||[]).length>1?`<span class="tg">+${r.images.length-1}</span>`:''}</td></tr>`;
@@ -336,7 +344,7 @@ function drawPanel(){
     ${r.g==='centriole'&&r.result?`<h3>Centriole Atlas result</h3><span class="chip ${RES[r.result][0]}">${RES[r.result][1]}</span> <span class="note">(red = does not work · blue = works, imprecise localization · green = excellent)</span>`:''}
     <h3>Dilutions and results</h3><div class="dils">${dils}</div>
     ${dl([['Tested by',r.tested],['Fixation',r.fix],['Cells / tissues',r.samples]])}
-    <h3>Identity</h3>${dl([['Target',r.target],['Host',r.host],['Reactivity',r.react],['Type',r.clone_type],['Clone',r.clone],['Isotype',r.iso],['Supplier',r.sup],['Catalogue no.',r.ref],['Lot',r.lot],
+    <h3>Identity</h3>${dl([['Target',r.target],['Host',r.host],['Reactivity',r.react],['Type',r.clone_type],['Clone',r.clone],['Isotype',r.iso],['Supplier',r.sup],['Catalogue no.',r.ref],['Immunogen / epitope',r.imm],['Lot',r.lot],
        ['Product page',link?`<a href="${esc(link)}" target="_blank" rel="noopener">${esc(link.replace(/^https:\/\/(www\.)?/,'').slice(0,60))}</a>`:'',true],
        ['Other names',r.alias],['Cross-adsorption',r.xabs],['Cross-reaction',r.xreact]])}
     ${r.notes?`<h3>Comments</h3><p style="margin:0;white-space:pre-wrap">${esc(r.notes)}</p>`:''}
@@ -355,7 +363,7 @@ function drawPanel(){
     ${canWrite?`<form class="box" id="frefup"><select name="k" aria-label="Type"><option>Publication</option><option>ExM publication</option><option>Protocol</option><option>Supplier datasheet</option><option>Validation data</option><option>Other</option></select>
       <input name="t" required placeholder="e.g. Steib et al., eLife 2020, Fig. 2"><input name="u" type="url" placeholder="Link https:// (DOI, PubMed…), optional">
       <button type="submit">Add reference</button></form>`:''}
-    <h3>History</h3>${dl([['Source',r.src||'Added in the app'],['Created by',r.createdBy?who(r.createdBy):''],['Last edited',r.at?`${fmtDate(r.at)}${r.by?' · '+who(r.by):''}`:'']])}
+    ${(h=>h?'<h3>History</h3>'+h:'')(dl([['Created by',r.createdBy?who(r.createdBy):''],['Last edited',r.at?`${fmtDate(r.at)}${r.by?' · '+who(r.by):''}`:'']]))}
   </div>`;
 }
 
@@ -488,12 +496,12 @@ async function exportXlsx(){
     for (const [g,x] of Object.entries(GROUPS)){
       const rows = all.filter(r=>r.g===g).map(r=>({
         'Code':r.code||'','Name':r.name||'','Target':r.target||'','Category':r.cat||'','Host':r.host||'','Reactivity':r.react||'','Clone':r.clone||'','Isotype':r.iso||'',
-        'Supplier':r.sup||'','Catalogue no.':r.ref||'','Lot':r.lot||'','Link':r.link||'','Storage':r.store||'','Box':r.box||'','Volume':r.vol||'',
+        'Supplier':r.sup||'','Catalogue no.':r.ref||'','Immunogen / epitope':r.imm||'','Lot':r.lot||'','Link':r.link||'','Storage':r.store||'','Box':r.box||'','Volume':r.vol||'',
         'IF':r.dil?.if?.[0]||'','IF result':ST[r.dil?.if?.[1]||'']||'','ExM':r.dil?.exm?.[0]||'','ExM result':ST[r.dil?.exm?.[1]||'']||'',
         'WB':r.dil?.wb?.[0]||'','WB result':ST[r.dil?.wb?.[1]||'']||'','Centriole Atlas result':r.result?RES[r.result][1]:'',
         'Tested by':r.tested||'','Fixation':r.fix||'','Cells/tissues':r.samples||'','Other names':r.alias||'','Comments':r.notes||'',
         'References':[r.papers,...(r.refs||[]).map(x=>[x.t,x.u].filter(Boolean).join(' '))].filter(Boolean).join(' | '),
-        'ExM papers':(r.lit||[]).map(x=>x.t+' '+x.u).join(' | '),'Images':(r.images||[]).length,'Archived':r.deleted?'yes':'','Collection-specific info':Object.entries(r.extra||{}).map(([k,v])=>k+': '+v).join(' | '),'Source':r.src||''}));
+        'ExM papers':(r.lit||[]).map(x=>x.t+' '+x.u).join(' | '),'Images':(r.images||[]).length,'Archived':r.deleted?'yes':'','Collection-specific info':Object.entries(r.extra||{}).map(([k,v])=>k+': '+v).join(' | ')}));
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), x.name);
     }
     const buf = XLSX.write(wb,{type:'array',bookType:'xlsx'});
