@@ -214,7 +214,8 @@ let sb = null;
 const blob = p=>sb ? sb.storage.from(CFG.bucket||'stains').getPublicUrl(p).data.publicUrl : '';
 const ls = {get:k=>{try{return localStorage.getItem(k)}catch(_){return null}}, set:(k,v)=>{try{localStorage.setItem(k,v)}catch(_){}}};
 
-let base = [], ov = {lab:{},centriole:{},cilia:{},immune:{}}, all = [], byId = {};
+let base = [], ov = {lab:{},centriole:{},cilia:{},immune:{}}, all = [], byId = {}, cmts = {};
+const cmtOf = id=>Object.entries(cmts).filter(([k,c])=>c.ab===id&&!c.deleted).map(([k,c])=>({...c,k})).sort((a,b)=>a.at-b.at);
 let me=null, canWrite=false, canAdmin=false;
 let view = {g:'', limit:150}, openId = null, editing = false;
 
@@ -228,7 +229,7 @@ function merge(){
   for (const g in ov) for (const id in ov[g]) if (!seen.has(id) && ov[g][id].new) out.push({...ov[g][id], id, g});
   for (const r of out){
     r._hay = [r.code,r.name,r.target,r.alias,r.ref,r.imm,r.sup,r.host,r.react,r.clone,r.notes,r.box,r.store,r.cat,r.tested,r.samples,
-      ...Object.values(r.extra||{}), ...(r.refs||[]).map(x=>x.t),...(r.lit||[]).map(x=>x.t)].filter(Boolean).join(' ').toLowerCase();
+      ...Object.values(r.extra||{}), ...(r.refs||[]).map(x=>x.t),...cmtOf(r.id).map(c=>c.t),...(r.lit||[]).map(x=>x.t)].filter(Boolean).join(' ').toLowerCase();
   }
   all = out; byId = Object.fromEntries(out.map(r=>[r.id,r]));
 }
@@ -292,7 +293,7 @@ function render(){
     const im = (r.images||[])[0]; const th = im?blob(im.id):(r.atlasImg?r.atlasImg.src:(r.paperImg?r.paperImg.src:''));
     return `<tr data-id="${esc(r.id)}" tabindex="0" class="${r.deleted?'arch':''}">
       <td class="c-code mono" style="--cap:var(--c-${r.g})"><span class="cap"></span>${esc(r.code||'—')}</td>
-      <td class="c-name"><span class="nm">${esc(r.name)}</span>${r.tag?'<span class="pill">tag</span>':''}${(r.lit||[]).length?`<span class="pill">${r.lit.length} ExM paper${r.lit.length>1?'s':''}</span>`:''}${r.deleted?'<span class="pill">archived</span>':''}
+      <td class="c-name"><span class="nm">${esc(r.name)}</span>${r.tag?'<span class="pill">tag</span>':''}${(r.lit||[]).length?`<span class="pill">${r.lit.length} ExM paper${r.lit.length>1?'s':''}</span>`:''}${(n=>n?`<span class="pill" title="Comments">💬 ${n}</span>`:'')(cmtOf(r.id).length)}${r.deleted?'<span class="pill">archived</span>':''}
         <span class="tg">${esc([r.target&&r.target!==r.name?r.target:'', r.cat!=='Primary'?r.cat:''].filter(Boolean).join(' · '))}</span></td>
       <td class="c-host">${esc(r.host||'')}</td>
       <td class="c-loc">${esc(locOf(r))}</td>
@@ -354,7 +355,7 @@ function drawPanel(){
     <h3>Identity</h3>${dl([['Target',r.target],['Host',r.host],['Reactivity',r.react],['Type',r.clone_type],['Clone',r.clone],['Isotype',r.iso],['Supplier',r.sup],['Catalogue no.',r.ref],['Immunogen / epitope',r.imm],['Lot',r.lot],
        ['Product page',link?`<a href="${esc(link)}" target="_blank" rel="noopener">${esc(link.replace(/^https:\/\/(www\.)?/,'').slice(0,60))}</a>`:'',true],
        ['Other names',r.alias],['Cross-adsorption',r.xabs],['Cross-reaction',r.xreact]])}
-    ${r.notes?`<h3>Comments</h3><p style="margin:0;white-space:pre-wrap">${esc(r.notes)}</p>`:''}
+    ${r.notes?`<h3>Notes</h3><p style="margin:0;white-space:pre-wrap">${esc(r.notes)}</p>`:''}
     ${extra.length?`<h3>${esc(GROUPS[r.g].name)}-specific information</h3>${dl(extra)}`:''}
     <h3>Representative staining images (${(r.images||[]).length+(r.atlasImg?1:0)+(r.paperImg?1:0)})</h3>
     ${imgs?`<div class="gal">${imgs}</div>`:'<p class="note">No image yet. Add a representative acquisition with the conditions used.</p>'}
@@ -370,6 +371,11 @@ function drawPanel(){
     ${canWrite?`<form class="box" id="frefup"><select name="k" aria-label="Type"><option>Publication</option><option>ExM publication</option><option>Protocol</option><option>Supplier datasheet</option><option>Validation data</option><option>Other</option></select>
       <input name="t" required placeholder="e.g. Steib et al., eLife 2020, Fig. 2"><input name="u" type="url" placeholder="Link https:// (DOI, PubMed…), optional">
       <button type="submit">Add reference</button></form>`:''}
+    ${(cs=>`<h3 id="cmts">Comments (${cs.length})</h3>
+    ${cs.length?`<ul class="refs cmts">${cs.map(c=>`<li><p style="margin:0;white-space:pre-wrap">${esc(c.t)}</p><small>${esc([who(c.by)||'Lab member', fmtDate(c.at)].filter(Boolean).join(' · '))}${c.edited?' · edited':''}
+       ${canWrite&&me&&c.by===me?` · <button class="lnk" data-delcmt="${esc(c.k)}">Delete</button>`:''}</small></li>`).join('')}</ul>`:'<p class="note">No comment yet.</p>'}
+    ${canWrite?`<form class="box" id="fcmt"><textarea name="t" required maxlength="4000" rows="3" placeholder="Share a tip, a problem, a protocol detail… (signed as ${esc(me||'Lab member')})" aria-label="New comment"></textarea>
+      <button class="pri" type="submit">Post comment</button></form>`:'<p class="note">Sign in to add a comment.</p>'}`)(cmtOf(r.id))}
     ${(h=>h?'<h3>History</h3>'+h:'')(dl([['Created by',r.createdBy?who(r.createdBy):''],['Last edited',r.at?`${fmtDate(r.at)}${r.by?' · '+who(r.by):''}`:'']]))}
   </div>`;
 }
@@ -424,6 +430,13 @@ document.addEventListener('submit', async e=>{
     ls.set('abdb-name', me); f.pw.value=''; $('#dlg').close(); setAuth(true); toast('Signed in: you can now edit.');
     return;
   }
+  if (e.target.id==='fcmt'){
+    const t=e.target.t.value.trim(), r=byId[openId]; if (!t||!r) return;
+    if (!sb) return toast('Database connection unavailable.');
+    const k='cm-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), doc={comment:true, ab:r.id, t, by:me||null, at:Date.now()};
+    cmts[k]=doc; refresh(); toast('Comment posted.');
+    return write(r.g, k, async()=>{ const {error}=await sb.from('overrides').insert({id:k, g:r.g, doc, updated_at:new Date().toISOString()}); if (error){ delete cmts[k]; refresh(); throw error; } });
+  }
   const f = e.target, r = byId[openId] || pendingNew;
   if (f.id==='fedit'){
     const fd = new FormData(f), ch = {};
@@ -477,6 +490,9 @@ document.addEventListener('click', async e=>{
   if (t.id==='add'){ pendingNew = {id:'__new', _new:true, g:view.g||'lab', cat:'Primary'}; byId.__new = pendingNew; openId='__new'; editing=true;
     document.body.classList.add('open'); $('#panel').setAttribute('aria-hidden','false'); return drawForm(pendingNew); }
   if (t.dataset.delimg!==undefined){ const r=byId[openId]; const ims=[...(r.images||[])]; const [gone]=ims.splice(+t.dataset.delimg,1); await patch(r.g,r.id,{images:ims}); if (gone?.id) sb.storage.from(CFG.bucket||'stains').remove([gone.id]).catch(()=>{}); return; }
+  if (t.dataset.delcmt!==undefined){ const k=t.dataset.delcmt, c=cmts[k]; if (!c||!confirm('Delete this comment?')) return;
+    const r=byId[c.ab], doc={...c, deleted:true, delAt:Date.now()}; cmts[k]=doc; refresh();
+    return write(r?r.g:'lab', k, async()=>{ const {error}=await sb.from('overrides').update({doc, updated_at:new Date().toISOString()}).eq('id',k); if (error) throw error; }); }
   if (t.dataset.delref!==undefined){ const r=byId[openId]; const rs=[...(r.refs||[])]; rs.splice(+t.dataset.delref,1); return patch(r.g,r.id,{refs:rs}); }
   if (t.matches('.gal img')){ const d=$('#lb'); d.querySelector('img').src=t.dataset.full;
     d.querySelector('p').textContent=t.dataset.cap||''; try{d.showModal()}catch(_){} return; }
@@ -506,7 +522,7 @@ async function exportXlsx(){
         'Supplier':r.sup||'','Catalogue no.':r.ref||'','Immunogen / epitope':r.imm||'','Lot':r.lot||'','Link':r.link||'','Storage':r.store||'','Box':r.box||'','Volume':r.vol||'',
         'IF':r.dil?.if?.[0]||'','IF result':ST[r.dil?.if?.[1]||'']||'','ExM':r.dil?.exm?.[0]||'','ExM result':ST[r.dil?.exm?.[1]||'']||'',
         'WB':r.dil?.wb?.[0]||'','WB result':ST[r.dil?.wb?.[1]||'']||'','Centriole Atlas result':r.result?RES[r.result][1]:'',
-        'Tested by':r.tested||'','Fixation':r.fix||'','Cells/tissues':r.samples||'','Other names':r.alias||'','Comments':r.notes||'',
+        'Tested by':r.tested||'','Fixation':r.fix||'','Cells/tissues':r.samples||'','Other names':r.alias||'','Notes':r.notes||'','Comments':cmtOf(r.id).map(c=>`${c.by||''} (${new Date(c.at).toISOString().slice(0,10)}): ${c.t}`).join(' | '),
         'References':[r.papers,...(r.refs||[]).map(x=>[x.t,x.u].filter(Boolean).join(' '))].filter(Boolean).join(' | '),
         'ExM papers':(r.lit||[]).map(x=>x.t+' '+x.u).join(' | '),'Images':(r.images||[]).length,'Archived':r.deleted?'yes':'','Collection-specific info':Object.entries(r.extra||{}).map(([k,v])=>k+': '+v).join(' | ')}));
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), x.name);
@@ -534,14 +550,14 @@ function setAuth(on){
   if (openId && !editing) drawPanel();
 }
 async function loadOverrides(){
-  const next = {lab:{},centriole:{},cilia:{},immune:{}};
+  const next = {lab:{},centriole:{},cilia:{},immune:{}}, nextC = {};
   for (let from=0;;from+=1000){
     const {data, error} = await sb.from('overrides').select('id,g,doc').range(from, from+999);
     if (error) throw error;
-    for (const row of data) if (next[row.g]) next[row.g][row.id] = row.doc;
+    for (const row of data){ if (row.doc&&row.doc.comment) nextC[row.id]=row.doc; else if (next[row.g]) next[row.g][row.id] = row.doc; }
     if (data.length < 1000) break;
   }
-  ov = next; refresh();
+  ov = next; cmts = nextC; refresh();
 }
 (async()=>{
   $('#theme').textContent = document.documentElement.dataset.theme==='dark'?'☀︎':'☾';
@@ -556,7 +572,7 @@ async function loadOverrides(){
   try{ await loadOverrides(); clearTimeout(timer); banner(''); }
   catch(e){ clearTimeout(timer); console.error(e); banner('Shared database unavailable for now. Showing the base inventory only.'); }
   sb.channel('overrides-live').on('postgres_changes', {event:'*', schema:'public', table:'overrides'}, p=>{
-    const row = p.new; if (row && row.id && ov[row.g]){ ov[row.g][row.id] = row.doc; refresh(); }
+    const row = p.new; if (row && row.id && row.doc && row.doc.comment){ cmts[row.id] = row.doc; refresh(); } else if (row && row.id && ov[row.g]){ ov[row.g][row.id] = row.doc; refresh(); }
   }).subscribe();
   let lastFocus = Date.now();
   addEventListener('focus', ()=>{ if (Date.now()-lastFocus > 60000){ lastFocus = Date.now(); loadOverrides().catch(()=>{}); } });
